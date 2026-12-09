@@ -15,6 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Sans+Sundanese:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
       :root{
         --outer:#180306;
@@ -365,6 +366,22 @@
       .event .addr{color:var(--muted);font-size:.86rem;margin:0 0 1.35rem}
       .event-sep{width:1px;height:52px;background:var(--line);margin:2.5rem auto 0}
 
+      /* ---------- Peta lokasi (Leaflet) ---------- */
+      .venue-map{margin-top:2.75rem}
+      #venueMap{
+        height:280px;width:100%;border:1px solid var(--gold);outline:1px solid rgba(201,164,92,.25);outline-offset:4px;
+        background:#2b060a;z-index:1;
+      }
+      #venueMap .leaflet-container{font-family:"Jost",sans-serif}
+      #venueMap .leaflet-popup-content-wrapper{background:#fdf8ec;color:#5d2126;border-radius:2px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+      #venueMap .leaflet-popup-content{font-family:"Cormorant Garamond",serif;font-size:1.02rem;line-height:1.35;margin:.7rem .9rem;text-align:center}
+      #venueMap .leaflet-popup-tip{background:#fdf8ec}
+      #venueMap .leaflet-control-attribution{background:rgba(253,248,236,.85);color:#6b5546;font-size:.58rem}
+      #venueMap .leaflet-control-attribution a{color:#6b5546}
+      .venue-map .map-hint{font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-soft);margin:.85rem 0 0;display:none}
+      .venue-map .map-addr{color:var(--muted);font-size:.88rem;margin:.3rem 0 0}
+      .venue-map .map-addr b{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:1.05rem;color:var(--gold-pale)}
+
       /* ---------- Dress code ---------- */
       .dress{background:var(--black);text-align:center}
       .swatches{display:flex;gap:.9rem 1rem;justify-content:center;margin-top:1.9rem;flex-wrap:wrap}
@@ -629,6 +646,12 @@
           <p class="addr">Kota Bandung, Jawa Barat</p>
           <a class="btn" href="https://www.google.com/maps/search/?api=1&amp;query=Graha+Manggala+Siliwangi+Bandung" target="_blank" rel="noopener">Lihat Lokasi</a>
         </div>
+
+        <div class="venue-map rv">
+          <div id="venueMap" role="application" aria-label="Peta lokasi Graha Manggala Siliwangi, Jalan Aceh Nomor 66, Bandung"></div>
+          <p class="map-hint">Ketuk peta untuk menggeser &amp; memperbesar</p>
+          <p class="map-addr"><b>Graha Manggala Siliwangi</b><br />Jl. Aceh No. 66, Bandung, Jawa Barat</p>
+        </div>
       </section>
 
       <!-- ================= DRESS CODE ================= -->
@@ -718,6 +741,7 @@
     <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
   </button>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     (function(){
       "use strict";
@@ -755,6 +779,38 @@
         bgm.addEventListener('pause', function(){ playing = false; musicBtn.classList.remove('playing'); });
       }
 
+      /* ---- Peta lokasi (Leaflet): dibuat setelah sampul dibuka agar ubin tampil benar ---- */
+      var venueMap = null;
+      function initVenueMap(){
+        if (venueMap || typeof L === 'undefined') return;
+        var elMap = document.getElementById('venueMap');
+        if (!elMap) return;
+        var venue = [-6.91071, 107.60668];
+        venueMap = L.map('venueMap', {
+          scrollWheelZoom: false,
+          tapTolerance: 20
+        }).setView(venue, 16);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+        }).addTo(venueMap);
+        L.marker(venue).addTo(venueMap)
+          .bindPopup('Graha Manggala Siliwangi — Jl. Aceh No. 66, Bandung')
+          .openPopup();
+        /* Di layar sentuh, geseran peta dimatikan dulu supaya halaman tetap bisa digulir;
+           satu ketukan pada peta mengaktifkannya. */
+        if (L.Browser.touch) {
+          venueMap.dragging.disable();
+          var hint = document.querySelector('.venue-map .map-hint');
+          if (hint) hint.style.display = 'block';
+          venueMap.once('click', function(){
+            venueMap.dragging.enable();
+            if (hint) hint.style.display = 'none';
+          });
+        }
+        setTimeout(function(){ venueMap.invalidateSize(); }, 250);
+      }
+
       /* ---- Open invitation ---- */
       openBtn.addEventListener('click', function(){
         cover.classList.add('opened');
@@ -762,7 +818,7 @@
         document.documentElement.classList.remove('locked');
         musicBtn.classList.add('show');
         startMusic();
-        setTimeout(function(){ cover.style.display = 'none'; }, 900);
+        setTimeout(function(){ cover.style.display = 'none'; initVenueMap(); }, 900);
       });
 
       /* ---- Reveal on scroll ---- */
