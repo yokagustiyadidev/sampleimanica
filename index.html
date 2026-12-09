@@ -370,12 +370,17 @@
       .venue-map{margin-top:2.75rem}
       #venueMap{
         height:280px;width:100%;border:1px solid var(--gold);outline:1px solid rgba(201,164,92,.25);outline-offset:4px;
-        background:#2b060a;z-index:1;
+        background:#ece7db;z-index:1;
       }
       #venueMap .leaflet-container{font-family:"Jost",sans-serif}
-      #venueMap .leaflet-popup-content-wrapper{background:#fdf8ec;color:#5d2126;border-radius:2px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
-      #venueMap .leaflet-popup-content{font-family:"Cormorant Garamond",serif;font-size:1.02rem;line-height:1.35;margin:.7rem .9rem;text-align:center}
-      #venueMap .leaflet-popup-tip{background:#fdf8ec}
+      #venueMap .gold-pin{background:transparent;border:none}
+      #venueMap .gold-pin svg{display:block;filter:drop-shadow(0 4px 6px rgba(38,5,10,.35))}
+      #venueMap .leaflet-popup-content-wrapper{background:#fffdf7;color:#5d2126;border:1px solid rgba(201,164,92,.65);border-radius:2px;box-shadow:0 8px 22px rgba(38,5,10,.28)}
+      #venueMap .leaflet-popup-content{font-family:"Jost",sans-serif;font-size:.82rem;line-height:1.5;margin:.75rem 1rem .8rem;text-align:center}
+      #venueMap .leaflet-popup-content b{display:block;font-family:"Cormorant Garamond",serif;font-weight:600;font-size:1.1rem;line-height:1.25;color:#67161e;margin-bottom:.15rem}
+      #venueMap .leaflet-popup-content span{color:#7d5a4d}
+      #venueMap .leaflet-popup-close-button{color:#a92b34;font-size:1rem;padding:.3rem .35rem 0 0}
+      #venueMap .leaflet-popup-tip{background:#fffdf7;border:1px solid rgba(201,164,92,.65)}
       #venueMap .leaflet-control-attribution{background:rgba(253,248,236,.85);color:#6b5546;font-size:.58rem}
       #venueMap .leaflet-control-attribution a{color:#6b5546}
       .venue-map .map-hint{font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-soft);margin:.85rem 0 0;display:none}
@@ -790,12 +795,20 @@
           scrollWheelZoom: false,
           tapTolerance: 20
         }).setView(venue, 16);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+          maxZoom: 20,
+          subdomains: 'abcd',
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
         }).addTo(venueMap);
-        L.marker(venue).addTo(venueMap)
-          .bindPopup('Graha Manggala Siliwangi — Jl. Aceh No. 66, Bandung')
+        var goldPin = L.divIcon({
+          className: 'gold-pin',
+          html: '<svg width="34" height="44" viewBox="0 0 34 44" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M17 1.5C8.9 1.5 2.5 7.9 2.5 16c0 10.3 14.5 25.5 14.5 25.5S31.5 26.3 31.5 16C31.5 7.9 25.1 1.5 17 1.5Z" fill="#c9a45c" stroke="#8a6d2f" stroke-width="1.4"/><circle cx="17" cy="16" r="6.6" fill="#67161e"/><circle cx="17" cy="16" r="2.6" fill="#efe0b8"/></svg>',
+          iconSize: [34, 44],
+          iconAnchor: [17, 42],
+          popupAnchor: [0, -40]
+        });
+        L.marker(venue, { icon: goldPin }).addTo(venueMap)
+          .bindPopup('<b>Graha Manggala Siliwangi</b><span>Jl. Aceh No. 66, Bandung</span>')
           .openPopup();
         /* Di layar sentuh, geseran peta dimatikan dulu supaya halaman tetap bisa digulir;
            satu ketukan pada peta mengaktifkannya. */
