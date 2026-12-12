@@ -499,7 +499,7 @@
         <h1 class="cover-names">Anisa<br /><em>&amp;</em> Iman</h1>
         <p class="cover-date">03 &middot; 01 &middot; 2027</p>
         <p class="cover-dear">Kepada Yth.<br />Bapak / Ibu / Saudara/i
-          <span class="guest">Tamu Undangan</span>
+          <span class="guest" id="guestName">Tamu Undangan</span>
         </p>
         <button class="btn" id="openBtn" type="button">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 7l9 6 9-6"/></svg>
@@ -727,14 +727,7 @@
           <button class="btn solid btn--full" type="submit">Kirim Ucapan</button>
         </form>
         <div class="wish-list" id="wishList">
-          <div class="wish">
-            <b>Keluarga Besar Supriadi</b><span class="att">Hadir</span>
-            <p>Barakallahu lakuma wa baraka &lsquo;alaikuma wa jama&rsquo;a bainakuma fi khair. Mugia janten kulawarga anu sakinah, mawaddah, warahmah.</p>
-          </div>
-          <div class="wish">
-            <b>Teh Rani &amp; Kang Dimas</b><span class="att">Hadir</span>
-            <p>Wilujeng, Anisa &amp; Iman! Akhirnya sampai juga di hari bahagia ini. Sampai jumpa di Bandung!</p>
-          </div>
+          <div class="wish" id="wishEmpty"><p>Memuat ucapan&hellip;</p></div>
         </div>
       </section>
 
@@ -764,12 +757,20 @@
   </button>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     (function(){
       "use strict";
       var cover = document.getElementById('cover');
       var openBtn = document.getElementById('openBtn');
       var musicBtn = document.getElementById('musicBtn');
+
+      /* ---- Nama tamu dari ?to= ---- */
+      var guestParam = (new URLSearchParams(window.location.search).get('to') || '').trim().slice(0, 80);
+      if (guestParam) {
+        document.getElementById('guestName').textContent = guestParam;
+        document.getElementById('wishName').value = guestParam;
+      }
 
       /* ---- Countdown ---- */
       var target = new Date('2027-01-03T08:00:00+07:00').getTime();
@@ -882,23 +883,83 @@
         });
       });
 
-      /* ---- RSVP / wishes (shown on this page for this visit) ---- */
+      /* ---- RSVP & ucapan real-time (Supabase) ---- */
       var form = document.getElementById('wishForm');
       var list = document.getElementById('wishList');
+      var sb = (window.supabase && window.supabase.createClient)
+        ? window.supabase.createClient(
+            'https://weztxqlugubfpxiugsya.supabase.co',
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlenR4cWx1Z3ViZnB4aXVnc3lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwNDUwODYsImV4cCI6MjExMjYyMTA4Nn0.wiI5-JWEs5KexK8ujwpi6yhIdQGlkPrYQ-qwClAuQ5I')
+        : null;
+      var seenWish = {};
+      function renderWish(row, animate){
+        if (!row || (row.id != null && seenWish[row.id])) return null;
+        if (row.id != null) seenWish[row.id] = true;
+        var empty = document.getElementById('wishEmpty');
+        if (empty) empty.remove();
+        var div = document.createElement('div');
+        div.className = 'wish' + (animate ? ' in' : '');
+        var b = document.createElement('b'); b.textContent = row.nama || '';
+        div.appendChild(b);
+        if (row.hadir) {
+          var s = document.createElement('span'); s.className = 'att'; s.textContent = row.hadir;
+          div.appendChild(s);
+        }
+        var p = document.createElement('p'); p.textContent = row.pesan || '';
+        div.appendChild(p);
+        list.insertBefore(div, list.firstChild);
+        return div;
+      }
+      function wishStatus(msg){
+        var empty = document.getElementById('wishEmpty');
+        if (!empty) {
+          empty = document.createElement('div');
+          empty.className = 'wish'; empty.id = 'wishEmpty';
+          empty.appendChild(document.createElement('p'));
+          list.appendChild(empty);
+        }
+        empty.querySelector('p').textContent = msg;
+      }
+      if (sb) {
+        sb.from('ucapan').select('id,nama,pesan,hadir,jumlah,dibuat')
+          .order('dibuat', { ascending: false }).limit(200)
+          .then(function(res){
+            if (res.error) { wishStatus('Ucapan belum dapat dimuat.'); return; }
+            var rows = res.data || [];
+            if (!rows.length) { wishStatus('Belum ada ucapan. Jadilah yang pertama memberikan doa untuk Anisa & Iman.'); return; }
+            rows.slice().reverse().forEach(function(row){ renderWish(row, false); });
+          });
+        sb.channel('ucapan-realtime')
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ucapan' },
+            function(payload){ renderWish(payload.new, true); })
+          .subscribe();
+      } else {
+        wishStatus('Ucapan belum dapat dimuat.');
+      }
       form.addEventListener('submit', function(ev){
         ev.preventDefault();
         var name = document.getElementById('wishName').value.trim();
         var att = document.getElementById('wishAtt').value;
         var text = document.getElementById('wishText').value.trim();
         if (!name || !text) return;
-        var div = document.createElement('div'); div.className = 'wish in';
-        var b = document.createElement('b'); b.textContent = name;
-        var s = document.createElement('span'); s.className = 'att'; s.textContent = att;
-        var p = document.createElement('p'); p.textContent = text;
-        div.appendChild(b); div.appendChild(s); div.appendChild(p);
-        list.insertBefore(div, list.firstChild);
-        form.reset();
-        div.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        var btn = form.querySelector('button[type="submit"]');
+        function localShow(){
+          var div = renderWish({ nama: name, pesan: text, hadir: att }, true);
+          if (div) div.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        if (!sb) { localShow(); form.reset(); return; }
+        if (btn) btn.disabled = true;
+        sb.from('ucapan').insert({ nama: name, pesan: text, hadir: att }).select().single()
+          .then(function(res){
+            if (btn) btn.disabled = false;
+            if (res.error) { localShow(); }
+            else {
+              var div = renderWish(res.data, true);
+              if (div) div.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            form.reset();
+            if (guestParam) document.getElementById('wishName').value = guestParam;
+          });
       });
 
       /* ---- Kisah cinta: titik penanda mengikuti geseran kartu ---- */
